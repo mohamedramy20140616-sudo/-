@@ -1,0 +1,6 @@
+{
+  "name": "OmniLife",
+  "description": "الرفيق الذكي الشامل للحياة والتعلم — يتكيف مع كل الأعمار (أطفال، طلاب، كبار) مع معلم ذكي، تلخيص المناهج، تنظيم المهام، قصص تفاعلية، وألعاب تنشيط العقل.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

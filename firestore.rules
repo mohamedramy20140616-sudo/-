@@ -1,0 +1,292 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidTimestamp(ts) { return ts is timestamp && ts <= request.time; }
+    function isValidAgeMode(m) { return m in ['KIDS', 'STUDENT', 'ADULT']; }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             isValidAgeMode(data.ageMode) &&
+             data.languageCode in ['ar', 'en'] &&
+             data.comfortText is bool &&
+             data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+             data.level is int && data.level >= 1 && data.level <= 1000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500 &&
+             data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 5 && data.dailyGoalMinutes <= 600 &&
+             data.parentalLimitMinutes is int && data.parentalLimitMinutes >= 10 && data.parentalLimitMinutes <= 480 &&
+             data.safeMode is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserTask(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.category in ['STUDY', 'LIFE', 'KIDS', 'WELLNESS'] &&
+             data.completed is bool &&
+             data.priority in ['LOW', 'MEDIUM', 'HIGH'] &&
+             (!('dueLabel' in data) || (data.dueLabel is string && data.dueLabel.size() <= 60)) &&
+             data.xpReward is int && data.xpReward >= 0 && data.xpReward <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserHabit(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+             data.targetCount is int && data.targetCount >= 1 && data.targetCount <= 50 &&
+             data.currentCount is int && data.currentCount >= 0 && data.currentCount <= 50 &&
+             data.streakCount is int && data.streakCount >= 0 && data.streakCount <= 36500 &&
+             (!('lastDoneDate' in data) || (data.lastDoneDate is string && data.lastDoneDate.size() <= 20)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSavedNote(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.noteType in ['SUMMARY', 'STORY', 'LESSON'] &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+             data.summaryBullets is list && data.summaryBullets.size() <= 15 &&
+             (data.summaryBullets.size() == 0 || data.summaryBullets[0] is string) &&
+             data.mindMapLines is list && data.mindMapLines.size() <= 20 &&
+             (data.mindMapLines.size() == 0 || data.mindMapLines[0] is string) &&
+             data.quizJson is string && data.quizJson.size() <= 20000 &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunityPost(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 3000 &&
+             data.category in ['SUMMARY', 'ART_IDEA', 'TIP', 'STORY'] &&
+             isValidAgeMode(data.ageMode) &&
+             data.publicVisible is bool && data.publicVisible == true &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPostLike(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.postId is string && data.postId.size() >= 1 && data.postId.size() <= 128 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidStudyRoom(data) {
+      return data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80 &&
+             data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.focusMinutes is int && data.focusMinutes >= 5 && data.focusMinutes <= 120 &&
+             data.openRoom is bool && data.openRoom == true &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.status is string && data.status.size() >= 1 && data.status.size() <= 60 &&
+             data.active is bool &&
+             isValidTimestamp(data.joinedAt);
+    }
+
+    // --- User Profile & Owner-Isolated Subcollections ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'ageMode', 'languageCode', 'comfortText',
+                         'xp', 'level', 'streakDays', 'dailyGoalMinutes', 'parentalLimitMinutes',
+                         'safeMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'ageMode', 'languageCode', 'comfortText',
+                         'xp', 'level', 'streakDays', 'dailyGoalMinutes', 'parentalLimitMinutes',
+                         'safeMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'ageMode', 'languageCode', 'comfortText',
+                         'xp', 'level', 'streakDays', 'dailyGoalMinutes', 'parentalLimitMinutes',
+                         'safeMode', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Tasks & Quests
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(taskId) && isOwner(userId) &&
+                         incoming().keys().hasAll(['title', 'category', 'completed', 'priority', 'xpReward', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'category', 'completed', 'priority', 'dueLabel', 'xpReward', 'createdAt', 'updatedAt']) &&
+                         isValidUserTask(incoming());
+
+        allow update: if isValidId(userId) && isValidId(taskId) && isOwner(userId) &&
+                         isValidUserTask(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'category', 'completed', 'priority', 'dueLabel', 'xpReward', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
+
+      // Healthy Habits
+      match /habits/{habitId} {
+        allow get: if isValidId(userId) && isValidId(habitId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(habitId) && isOwner(userId) &&
+                         incoming().keys().hasAll(['title', 'iconKey', 'targetCount', 'currentCount', 'streakCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'iconKey', 'targetCount', 'currentCount', 'streakCount', 'lastDoneDate', 'createdAt', 'updatedAt']) &&
+                         isValidUserHabit(incoming());
+
+        allow update: if isValidId(userId) && isValidId(habitId) && isOwner(userId) &&
+                         isValidUserHabit(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'iconKey', 'targetCount', 'currentCount', 'streakCount', 'lastDoneDate', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidId(habitId) && isOwner(userId);
+      }
+
+      // Offline-Cached AI Summaries, Stories & Lessons
+      match /saved_notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(noteId) && isOwner(userId) &&
+                         incoming().keys().hasAll(['title', 'noteType', 'subject', 'summaryBullets', 'mindMapLines', 'quizJson', 'bestScore', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'noteType', 'subject', 'summaryBullets', 'mindMapLines', 'quizJson', 'bestScore', 'createdAt', 'updatedAt']) &&
+                         isValidSavedNote(incoming());
+
+        allow update: if isValidId(userId) && isValidId(noteId) && isOwner(userId) &&
+                         isValidSavedNote(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'subject', 'summaryBullets', 'mindMapLines', 'quizJson', 'bestScore', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      }
+    }
+
+    // --- Global Community Posts (zero PII; client queries .whereEqualTo("publicVisible", true)) ---
+    match /community_posts/{postId} {
+      allow get: if isValidId(postId) && isSignedIn() && existing().publicVisible == true;
+      allow list: if isSignedIn() && resource.data.publicVisible == true;
+
+      allow create: if isValidId(postId) && isSignedIn() &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'title', 'content', 'category', 'ageMode', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'title', 'content', 'category', 'ageMode', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                       isValidCommunityPost(incoming());
+
+      allow update: if isValidId(postId) && isSignedIn() &&
+                       isValidCommunityPost(incoming()) &&
+                       existing().authorId == request.auth.uid &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'ageMode', 'updatedAt']);
+
+      allow delete: if isValidId(postId) && isSignedIn() && existing().authorId == request.auth.uid;
+
+      // Per-user likes subcollection
+      match /likes/{likerId} {
+        allow get: if isValidId(postId) && isValidId(likerId) && isSignedIn();
+        allow list: if isSignedIn() && resource.data.active == true;
+
+        allow create: if isValidId(postId) && isValidId(likerId) && isOwner(likerId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().postId == postId &&
+                         incoming().keys().hasAll(['userId', 'postId', 'active', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'postId', 'active', 'createdAt']) &&
+                         isValidPostLike(incoming()) &&
+                         exists(/databases/$(database)/documents/community_posts/$(postId));
+
+        allow update: if isValidId(postId) && isValidId(likerId) && isOwner(likerId) &&
+                         isValidPostLike(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().postId == existing().postId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['active']);
+
+        allow delete: if isValidId(postId) && isValidId(likerId) && isOwner(likerId);
+      }
+    }
+
+    // --- Global Quiet Study Rooms (zero PII; client queries .whereEqualTo("openRoom", true)) ---
+    match /study_rooms/{roomId} {
+      allow get: if isValidId(roomId) && isSignedIn() && existing().openRoom == true;
+      allow list: if isSignedIn() && resource.data.openRoom == true;
+
+      allow create: if isValidId(roomId) && isSignedIn() &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().keys().hasAll(['hostId', 'hostName', 'title', 'topic', 'roomCode', 'focusMinutes', 'openRoom', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostId', 'hostName', 'title', 'topic', 'roomCode', 'focusMinutes', 'openRoom', 'createdAt', 'updatedAt']) &&
+                       isValidStudyRoom(incoming());
+
+      allow update: if isValidId(roomId) && isSignedIn() &&
+                       isValidStudyRoom(incoming()) &&
+                       existing().hostId == request.auth.uid &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'topic', 'focusMinutes', 'updatedAt']);
+
+      allow delete: if isValidId(roomId) && isSignedIn() && existing().hostId == request.auth.uid;
+
+      // Active room member presence docs
+      match /members/{memberId} {
+        allow get: if isValidId(roomId) && isValidId(memberId) && isSignedIn();
+        allow list: if isSignedIn() && resource.data.active == true;
+
+        allow create: if isValidId(roomId) && isValidId(memberId) && isOwner(memberId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'displayName', 'status', 'active', 'joinedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'status', 'active', 'joinedAt']) &&
+                         isValidRoomMember(incoming()) &&
+                         exists(/databases/$(database)/documents/study_rooms/$(roomId));
+
+        allow update: if isValidId(roomId) && isValidId(memberId) && isOwner(memberId) &&
+                         isValidRoomMember(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().joinedAt == existing().joinedAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'status', 'active']);
+
+        allow delete: if isValidId(roomId) && isValidId(memberId) && isOwner(memberId);
+      }
+    }
+  }
+}

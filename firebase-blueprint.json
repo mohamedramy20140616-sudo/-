@@ -1,0 +1,167 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User adaptive profile, preferences, XP progress, and parental controls.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "Public display name." },
+        "ageMode": { "type": "string", "enum": ["KIDS", "STUDENT", "ADULT"], "description": "Active adaptive UI mode." },
+        "languageCode": { "type": "string", "enum": ["ar", "en"], "description": "Preferred UI language code." },
+        "comfortText": { "type": "boolean", "description": "Enlarged high-legibility font mode." },
+        "xp": { "type": "integer", "description": "Total achievement XP points." },
+        "level": { "type": "integer", "description": "Current user level derived from XP." },
+        "streakDays": { "type": "integer", "description": "Daily consecutive engagement streak." },
+        "dailyGoalMinutes": { "type": "integer", "description": "Daily learning target in minutes." },
+        "parentalLimitMinutes": { "type": "integer", "description": "Parental screen time limit in minutes." },
+        "safeMode": { "type": "boolean", "description": "Kids safe mode toggle." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "ageMode", "languageCode", "comfortText", "xp", "level", "streakDays", "dailyGoalMinutes", "parentalLimitMinutes", "safeMode", "createdAt", "updatedAt"]
+    },
+    "UserTask": {
+      "title": "UserTask",
+      "description": "Daily task, study item, or kids quest owned by a user.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Task or quest title." },
+        "category": { "type": "string", "enum": ["STUDY", "LIFE", "KIDS", "WELLNESS"] },
+        "completed": { "type": "boolean" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "dueLabel": { "type": "string", "description": "Optional short due date label." },
+        "xpReward": { "type": "integer", "description": "XP awarded when completed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "category", "completed", "priority", "xpReward", "createdAt", "updatedAt"]
+    },
+    "UserHabit": {
+      "title": "UserHabit",
+      "description": "Daily healthy habit tracked by the user.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "targetCount": { "type": "integer" },
+        "currentCount": { "type": "integer" },
+        "streakCount": { "type": "integer" },
+        "lastDoneDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "iconKey", "targetCount", "currentCount", "streakCount", "createdAt", "updatedAt"]
+    },
+    "SavedNote": {
+      "title": "SavedNote",
+      "description": "Offline-cached AI summaries, mind maps, quizzes, stories, or lessons.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "noteType": { "type": "string", "enum": ["SUMMARY", "STORY", "LESSON"] },
+        "subject": { "type": "string" },
+        "summaryBullets": { "type": "array" },
+        "mindMapLines": { "type": "array" },
+        "quizJson": { "type": "string" },
+        "bestScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "noteType", "subject", "summaryBullets", "mindMapLines", "quizJson", "bestScore", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Public summary, creative idea, tip, or story shared with the OmniLife community (no PII).",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "category": { "type": "string", "enum": ["SUMMARY", "ART_IDEA", "TIP", "STORY"] },
+        "ageMode": { "type": "string", "enum": ["KIDS", "STUDENT", "ADULT"] },
+        "publicVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["authorId", "authorName", "title", "content", "category", "ageMode", "publicVisible", "createdAt", "updatedAt"]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Per-user bookmark/like marker on a community post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "postId": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "postId", "active", "createdAt"]
+    },
+    "StudyRoom": {
+      "title": "StudyRoom",
+      "description": "Public quiet virtual study room for global focus sessions (no PII).",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "title": { "type": "string" },
+        "topic": { "type": "string" },
+        "roomCode": { "type": "string" },
+        "focusMinutes": { "type": "integer" },
+        "openRoom": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["hostId", "hostName", "title", "topic", "roomCode", "focusMinutes", "openRoom", "createdAt", "updatedAt"]
+    },
+    "RoomMember": {
+      "title": "RoomMember",
+      "description": "Active member presence inside a quiet study room (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "status": { "type": "string" },
+        "active": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "status", "active", "joinedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and adaptive settings isolated per owner."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/UserTask" },
+      "description": "Owner-isolated daily tasks and kids quests."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/UserHabit" },
+      "description": "Owner-isolated healthy habits."
+    },
+    "/users/{userId}/saved_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/SavedNote" },
+      "description": "Owner-isolated offline-cached summaries, quizzes, lessons, and stories."
+    },
+    "/community_posts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Publicly shared summaries, stories, and creative ideas with zero PII."
+    },
+    "/community_posts/{postId}/likes/{likerId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Per-user like marker for a community post."
+    },
+    "/study_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/StudyRoom" },
+      "description": "Global quiet study rooms."
+    },
+    "/study_rooms/{roomId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/RoomMember" },
+      "description": "Active member presence docs in a study room."
+    }
+  }
+}
