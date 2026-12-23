@@ -24,13 +24,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.PlayArrow
@@ -53,8 +54,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,6 +78,7 @@ import com.example.data.SavedNote
 import com.example.data.StructuredSummary
 import com.example.data.UiState
 import com.example.data.UserProfile
+import com.example.data.localizedLabel
 import com.example.data.omniStrings
 
 @Composable
@@ -166,7 +168,15 @@ private fun TutorTabContent(
 ) {
     val strings = omniStrings(profile.languageCode)
     val isArabic = profile.languageCode == "ar"
+    val listState = rememberLazyListState()
     var input by remember { mutableStateOf("") }
+
+    LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(messages.size)
+        }
+    }
+
     val welcome = when (profile.resolvedAgeMode()) {
         AgeMode.KIDS -> strings.tutorWelcomeKids
         AgeMode.STUDENT -> strings.tutorWelcomeStudent
@@ -174,20 +184,21 @@ private fun TutorTabContent(
     }
     val prompts = if (isArabic) {
         when (profile.resolvedAgeMode()) {
-            AgeMode.KIDS -> listOf("لماذا السماء زرقاء؟", "احكِ لي حقيقة مدهشة عن الفضاء", "لغز حسابي ممتع")
-            AgeMode.STUDENT -> listOf("اشرح معادلة الدرجة الثانية خطوة بخطوة", "ما هي أساسيات البناء الضوئي؟", "مثال بسيط للحلقات في بايثون")
-            AgeMode.ADULT -> listOf("خطة تعلم لغة جديدة في 10 د يومياً", "نصائح لتقوية الذاكرة", "اشرح فكرة الذكاء الاصطناعي ببساطة")
+            AgeMode.KIDS -> listOf("لماذا السماء زرقاء؟", "حقيقة مدهشة عن الفضاء", "لغز حسابي ممتع")
+            AgeMode.STUDENT -> listOf("اشرح معادلة الدرجة الثانية خطوة بخطوة", "أساسيات البناء الضوئي", "مثال بسيط للحلقات في بايثون")
+            AgeMode.ADULT -> listOf("خطة تعلم لغة في 10 د يومياً", "نصائح لتقوية الذاكرة", "اشرح الذكاء الاصطناعي ببساطة")
         }
     } else {
         when (profile.resolvedAgeMode()) {
             AgeMode.KIDS -> listOf("Why is the sky blue?", "Fun space fact!", "Easy math puzzle")
-            AgeMode.STUDENT -> listOf("Explain quadratic equations step by step", "How does photosynthesis work?", "Python loops with simple example")
-            AgeMode.ADULT -> listOf("10-min daily language plan", "Simple memory tips", "Explain AI in plain English")
+            AgeMode.STUDENT -> listOf("Explain quadratic equations step by step", "How does photosynthesis work?", "Python loops example")
+            AgeMode.ADULT -> listOf("10-min daily language plan", "Simple memory tips", "Explain AI simply")
         }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -228,12 +239,19 @@ private fun TutorTabContent(
 
             if (messages.isEmpty()) {
                 item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(prompts) { p ->
-                            AssistChip(
-                                onClick = { onSend(p) },
-                                label = { Text(p) }
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = if (isArabic) "جرّب أحد هذه الأسئلة:" else "Try asking:",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(prompts) { p ->
+                                AssistChip(
+                                    onClick = { onSend(p) },
+                                    label = { Text(p) }
+                                )
+                            }
                         }
                     }
                 }
@@ -292,7 +310,6 @@ private fun TutorTabContent(
             }
         }
 
-        // Input Composer
         Surface(
             tonalElevation = 3.dp,
             color = MaterialTheme.colorScheme.surface,
@@ -354,12 +371,18 @@ private fun ScanAndQuizTabContent(
     val context = LocalContext.current
     val strings = omniStrings(profile.languageCode)
     val isArabic = profile.languageCode == "ar"
+    val listState = rememberLazyListState()
 
     var lessonText by remember { mutableStateOf("") }
     var pickedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var expandedNoteId by remember { mutableStateOf<String?>(null) }
 
-    // Zero-permission Android Photo Picker (Play Policy compliant!)
+    LaunchedEffect(summaryState) {
+        if (summaryState is UiState.Success || summaryState is UiState.Loading) {
+            listState.animateScrollToItem(1)
+        }
+    }
+
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -380,6 +403,7 @@ private fun ScanAndQuizTabContent(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -421,7 +445,7 @@ private fun ScanAndQuizTabContent(
                             )
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = Color.Black.copy(alpha = 0.6f),
+                                color = Color.Black.copy(alpha = 0.65f),
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(8.dp)
@@ -467,6 +491,8 @@ private fun ScanAndQuizTabContent(
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 strokeWidth = 2.dp
                             )
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isArabic) "جاري التلخيص..." else "Summarizing...")
                         } else {
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
@@ -553,7 +579,7 @@ private fun ScanAndQuizTabContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(note.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = "${note.subject} · ${note.noteType}",
+                                    text = "${note.subject} · ${note.resolvedNoteType().localizedLabel(isArabic)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -720,6 +746,88 @@ private fun MicroLessonsTabContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Show active / loading lesson RIGHT AT THE TOP so users see instant response!
+        when (lessonState) {
+            is UiState.Loading -> item {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = if (isArabic) "جاري تجهيز درسك السريع..." else "Preparing your 5-minute lesson...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+            is UiState.Error -> item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.1f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = lessonState.message,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+            is UiState.Success -> item {
+                val content = lessonState.data
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(content.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            IconButton(onClick = onClearLesson) {
+                                Icon(Icons.Filled.Close, contentDescription = strings.close, tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(content.explanation, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(10.dp))
+                        content.keyTakeaways.forEach { t ->
+                            Text("• $t", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 2.dp))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(content.quickChallenge, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(6.dp))
+                                OutlinedButton(onClick = { showAnswer = !showAnswer }) {
+                                    Text(strings.showAnswer)
+                                }
+                                if (showAnswer) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(content.challengeAnswer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            else -> Unit
+        }
+
         item {
             Text(
                 text = strings.microLessonsTitle,
@@ -757,6 +865,7 @@ private fun MicroLessonsTabContent(
                             showAnswer = false
                             onLoadLesson(if (isArabic) item.promptAr else item.promptEn)
                         },
+                        enabled = lessonState !is UiState.Loading,
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -765,67 +874,6 @@ private fun MicroLessonsTabContent(
                     }
                 }
             }
-        }
-
-        when (lessonState) {
-            is UiState.Loading -> item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-            is UiState.Error -> item {
-                Text(lessonState.message, color = MaterialTheme.colorScheme.error)
-            }
-            is UiState.Success -> item {
-                val content = lessonState.data
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(content.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            IconButton(onClick = onClearLesson) {
-                                Icon(Icons.Filled.CheckCircle, contentDescription = strings.close, tint = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text(content.explanation, style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(10.dp))
-                        content.keyTakeaways.forEach { t ->
-                            Text("• $t", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 2.dp))
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(content.quickChallenge, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Spacer(Modifier.height(6.dp))
-                                OutlinedButton(onClick = { showAnswer = !showAnswer }) {
-                                    Text(strings.showAnswer)
-                                }
-                                if (showAnswer) {
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(content.challengeAnswer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            else -> Unit
         }
         item { Spacer(Modifier.height(16.dp)) }
     }

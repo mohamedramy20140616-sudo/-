@@ -1,9 +1,12 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -47,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -58,6 +63,8 @@ import com.example.data.PostCategory
 import com.example.data.RoomMember
 import com.example.data.StudyRoom
 import com.example.data.UserProfile
+import com.example.data.formatRelativeTime
+import com.example.data.localizedLabel
 import com.example.data.omniStrings
 import kotlinx.coroutines.flow.Flow
 
@@ -134,6 +141,7 @@ fun CommunityScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FeedTabContent(
     profile: UserProfile,
@@ -173,20 +181,12 @@ private fun FeedTabContent(
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(PostCategory.SUMMARY, PostCategory.TIP, PostCategory.ART_IDEA).forEach { cat ->
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(PostCategory.SUMMARY, PostCategory.TIP, PostCategory.ART_IDEA, PostCategory.STORY).forEach { cat ->
                             FilterChip(
                                 selected = category == cat,
                                 onClick = { category = cat },
-                                label = {
-                                    Text(
-                                        when (cat) {
-                                            PostCategory.SUMMARY -> if (isArabic) "ملخص" else "Summary"
-                                            PostCategory.TIP -> if (isArabic) "نصيحة" else "Tip"
-                                            else -> if (isArabic) "إبداع" else "Idea"
-                                        }
-                                    )
-                                }
+                                label = { Text(cat.localizedLabel(isArabic)) }
                             )
                         }
                     }
@@ -247,27 +247,44 @@ private fun FeedTabContent(
                 val likesPair by remember(post.id) { observeLikes(post.id) }
                     .collectAsStateWithLifecycle(initialValue = 0 to false)
                 val (count, likedByMe) = likesPair
+                val authorInitial = post.authorName.trim().take(1).uppercase().ifBlank { "?" }
 
                 Card(
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
+                        // Crystal-clear author header ("من مين" + category + time!)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = authorInitial,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = post.authorName,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = post.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    text = "${post.resolvedAgeMode().localizedLabel(isArabic)} · ${formatRelativeTime(post.createdAt, isArabic)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Surface(
@@ -275,21 +292,29 @@ private fun FeedTabContent(
                                 color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
                                 Text(
-                                    text = post.category,
+                                    text = post.resolvedCategory().localizedLabel(isArabic),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(post.content, style = MaterialTheme.typography.bodyMedium)
+
                         Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = post.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(post.content, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { onToggleLike(post.id) }) {
                                 Icon(
                                     imageVector = if (likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                                    contentDescription = "Like",
+                                    contentDescription = if (isArabic) "إعجاب" else "Like",
                                     tint = if (likedByMe) Color(0xFFE05A47) else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -322,6 +347,7 @@ private fun FeedTabContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StudyRoomsTabContent(
     profile: UserProfile,
@@ -432,7 +458,12 @@ private fun StudyRoomsTabContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(room.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = "${room.topic} · #${room.roomCode}",
+                                    text = if (isArabic) "المضيف: ${room.hostName} · ${room.topic}" else "Host: ${room.hostName} · ${room.topic}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "#${room.roomCode}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -455,14 +486,18 @@ private fun StudyRoomsTabContent(
                         if (isJoined && activeRoomMembers.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = activeRoomMembers.joinToString(" • ") { it.displayName },
+                                text = (if (isArabic) "المتواجدون (${activeRoomMembers.size}): " else "Active (${activeRoomMembers.size}): ") +
+                                    activeRoomMembers.joinToString(" • ") { it.displayName },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
 
                         Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             if (isJoined) {
                                 OutlinedButton(onClick = { onLeaveRoom(room.id) }, shape = RoundedCornerShape(12.dp)) {
                                     Text(strings.leaveRoom)
@@ -491,7 +526,6 @@ private fun StudyRoomsTabContent(
                                 Spacer(Modifier.width(4.dp))
                                 Text(strings.inviteShare)
                             }
-                            Spacer(Modifier.weight(1f))
                             if (room.hostId == currentUserId) {
                                 IconButton(onClick = { onDeleteRoom(room.id) }) {
                                     Icon(Icons.Filled.Delete, contentDescription = strings.delete, tint = MaterialTheme.colorScheme.error)

@@ -25,6 +25,7 @@ import com.example.data.UserProfile
 import com.example.data.UserTask
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,7 +47,7 @@ class OmniLifeViewModel(
     private val repository: OmniLifeRepository,
     private val aiService: GeminiAiService,
     val currentUserId: String,
-    initialDisplayName: String
+    private val initialDisplayName: String
 ) : ViewModel() {
 
     private val dateKey: String
@@ -139,9 +140,18 @@ class OmniLifeViewModel(
     private val _activeRoomMembers = MutableStateFlow<List<RoomMember>>(emptyList())
     val activeRoomMembers: StateFlow<List<RoomMember>> = _activeRoomMembers.asStateFlow()
 
+    private var roomMembersJob: Job? = null
+
     init {
+        retryProfileInit()
+    }
+
+    fun retryProfileInit() {
         viewModelScope.launch {
             repository.ensureProfileInitialized(initialDisplayName)
+                .onFailure {
+                    _feedbackMessage.value = it.localizedMessage ?: "تعذّر تهيئة الملف الشخصي"
+                }
         }
     }
 
@@ -516,7 +526,8 @@ class OmniLifeViewModel(
     }
 
     private fun observeActiveRoomMembers(roomId: String) {
-        viewModelScope.launch {
+        roomMembersJob?.cancel()
+        roomMembersJob = viewModelScope.launch {
             repository.observeRoomMembers(roomId, currentUserId)
                 .catch { Log.w(TAG, "Error observing room members", it) }
                 .collect { members ->
@@ -528,6 +539,8 @@ class OmniLifeViewModel(
     }
 
     fun leaveRoom(roomId: String) {
+        roomMembersJob?.cancel()
+        roomMembersJob = null
         viewModelScope.launch {
             repository.leaveStudyRoom(roomId)
             if (_activeRoomId.value == roomId) {
@@ -538,6 +551,10 @@ class OmniLifeViewModel(
     }
 
     fun deleteRoom(roomId: String) {
+        if (_activeRoomId.value == roomId) {
+            roomMembersJob?.cancel()
+            roomMembersJob = null
+        }
         viewModelScope.launch {
             repository.deleteStudyRoom(roomId)
             if (_activeRoomId.value == roomId) {

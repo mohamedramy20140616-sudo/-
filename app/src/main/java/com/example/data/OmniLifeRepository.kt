@@ -23,13 +23,22 @@ class OmniLifeRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth
 ) {
+    companion object {
+        private val configuredDbs: MutableSet<FirebaseFirestore> =
+            java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+    }
+
     init {
-        // Enable durable local disk cache for true Offline Mode support.
-        runCatching {
-            val settings = firestoreSettings {
-                setLocalCacheSettings(PersistentCacheSettings.newBuilder().build())
+        // Enable durable local disk cache for true Offline Mode support (once per instance).
+        synchronized(configuredDbs) {
+            if (configuredDbs.add(db)) {
+                runCatching {
+                    val settings = firestoreSettings {
+                        setLocalCacheSettings(PersistentCacheSettings.newBuilder().build())
+                    }
+                    db.firestoreSettings = settings
+                }
             }
-            db.firestoreSettings = settings
         }
     }
 
@@ -104,6 +113,7 @@ class OmniLifeRepository(
                 )
                 docRef.set(payload).await()
                 seedStarterHabitsIfEmpty(uid)
+                seedStarterTasksIfEmpty(uid)
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -134,6 +144,34 @@ class OmniLifeRepository(
                     "targetCount" to target,
                     "currentCount" to 0L,
                     "streakCount" to 0L,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+        }
+        batch.commit().await()
+    }
+
+    private suspend fun seedStarterTasksIfEmpty(uid: String) {
+        val tasksRef = db.collection("users").document(uid).collection("tasks")
+        val existing = tasksRef.limit(1).get().await()
+        if (!existing.isEmpty) return
+        val defaults = listOf(
+            Triple("جرّب سؤال المعلم الذكي نُور", TaskCategory.STUDY.name, 25L),
+            Triple("أنشئ أول ملخص واختبار تفاعلي", TaskCategory.STUDY.name, 30L),
+            Triple("خذ استراحة 5 دقائق لشرب الماء", TaskCategory.WELLNESS.name, 15L)
+        )
+        val batch = db.batch()
+        defaults.forEach { (title, cat, xp) ->
+            val ref = tasksRef.document()
+            batch.set(
+                ref,
+                mapOf(
+                    "title" to title,
+                    "category" to cat,
+                    "completed" to false,
+                    "priority" to TaskPriority.MEDIUM.name,
+                    "xpReward" to xp,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )

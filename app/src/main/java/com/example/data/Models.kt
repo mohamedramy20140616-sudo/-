@@ -42,6 +42,52 @@ data class UserProfile(
         enumValues<AgeMode>().firstOrNull { it.name == ageMode } ?: AgeMode.STUDENT
 }
 
+fun AgeMode.localizedLabel(isArabic: Boolean): String = when (this) {
+    AgeMode.KIDS -> if (isArabic) "الأطفال" else "Kids"
+    AgeMode.STUDENT -> if (isArabic) "الطلاب" else "Student"
+    AgeMode.ADULT -> if (isArabic) "الكبار" else "Adult"
+}
+
+fun NoteType.localizedLabel(isArabic: Boolean): String = when (this) {
+    NoteType.SUMMARY -> if (isArabic) "ملخص" else "Summary"
+    NoteType.STORY -> if (isArabic) "قصة" else "Story"
+    NoteType.LESSON -> if (isArabic) "درس" else "Lesson"
+}
+
+fun PostCategory.localizedLabel(isArabic: Boolean): String = when (this) {
+    PostCategory.SUMMARY -> if (isArabic) "ملخص" else "Summary"
+    PostCategory.ART_IDEA -> if (isArabic) "إبداع" else "Idea"
+    PostCategory.TIP -> if (isArabic) "نصيحة" else "Tip"
+    PostCategory.STORY -> if (isArabic) "قصة" else "Story"
+}
+
+fun TaskCategory.localizedLabel(isArabic: Boolean): String = when (this) {
+    TaskCategory.STUDY -> if (isArabic) "مذاكرة" else "Study"
+    TaskCategory.LIFE -> if (isArabic) "حياة" else "Life"
+    TaskCategory.KIDS -> if (isArabic) "مغامرة" else "Quest"
+    TaskCategory.WELLNESS -> if (isArabic) "صحة" else "Wellness"
+}
+
+fun formatRelativeTime(timestamp: Timestamp?, isArabic: Boolean): String {
+    if (timestamp == null) return if (isArabic) "الآن" else "Just now"
+    val diffSec = ((System.currentTimeMillis() - timestamp.toDate().time) / 1000L).coerceAtLeast(0L)
+    return when {
+        diffSec < 60L -> if (isArabic) "الآن" else "Just now"
+        diffSec < 3600L -> {
+            val m = diffSec / 60L
+            if (isArabic) "منذ $m د" else "${m}m ago"
+        }
+        diffSec < 86400L -> {
+            val h = diffSec / 3600L
+            if (isArabic) "منذ $h س" else "${h}h ago"
+        }
+        else -> {
+            val d = diffSec / 86400L
+            if (isArabic) "منذ $d ي" else "${d}d ago"
+        }
+    }
+}
+
 @Keep
 @IgnoreExtraProperties
 data class UserTask(

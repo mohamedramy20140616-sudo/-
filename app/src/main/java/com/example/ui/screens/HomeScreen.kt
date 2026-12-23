@@ -33,11 +33,11 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -74,6 +75,7 @@ fun HomeScreen(
     onOpenLearnTab: (Int) -> Unit,
     onOpenLifeTab: (Int) -> Unit,
     onOpenCommunityTab: (Int) -> Unit,
+    onOpenSettings: () -> Unit,
     onToggleTask: (UserTask) -> Unit
 ) {
     val strings = omniStrings(profile.languageCode)
@@ -108,32 +110,71 @@ fun HomeScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Instant Adaptive Age-Mode Switcher
+            // Greeting line
+            item {
+                Text(
+                    text = if (isArabic) "مرحباً، ${profile.displayName} 👋" else "Welcome, ${profile.displayName} 👋",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+
+            // Spacious Age-Mode Cards (zero Arabic truncation!)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AgeMode.entries.forEach { age ->
+                        val selected = mode == age
                         val label = when (age) {
-                            AgeMode.KIDS -> strings.modeKids
-                            AgeMode.STUDENT -> strings.modeStudent
-                            AgeMode.ADULT -> strings.modeAdult
+                            AgeMode.KIDS -> if (isArabic) "الأطفال" else "Kids"
+                            AgeMode.STUDENT -> if (isArabic) "الطلاب" else "Student"
+                            AgeMode.ADULT -> if (isArabic) "الكبار" else "Adult"
                         }
                         val icon = when (age) {
                             AgeMode.KIDS -> Icons.Filled.ChildCare
                             AgeMode.STUDENT -> Icons.Filled.School
                             AgeMode.ADULT -> Icons.Filled.SelfImprovement
                         }
-                        FilterChip(
-                            selected = mode == age,
-                            onClick = { onSelectAgeMode(age) },
-                            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surface,
+                            tonalElevation = if (selected) 2.dp else 1.dp,
                             modifier = Modifier
                                 .weight(1f)
+                                .height(54.dp)
                                 .testTag("home_mode_${age.name.lowercase()}")
-                        )
+                                .clickable { onSelectAgeMode(age) }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (selected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = label,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -143,7 +184,7 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(190.dp)
+                        .height(185.dp)
                         .clip(RoundedCornerShape(26.dp))
                 ) {
                     Image(
@@ -159,14 +200,15 @@ fun HomeScreen(
                                 Brush.verticalGradient(
                                     colors = listOf(
                                         Color.Black.copy(alpha = 0.08f),
-                                        Color.Black.copy(alpha = 0.68f)
+                                        Color.Black.copy(alpha = 0.7f)
                                     )
                                 )
                             )
                     )
                     Surface(
                         shape = CircleShape,
-                        color = if (isOnline) Color(0xFF1B8A5A).copy(alpha = 0.9f) else Color(0xFFB55D1B).copy(alpha = 0.92f),
+                        color = if (isOnline) Color(0xFF1B8A5A).copy(alpha = 0.92f)
+                        else Color(0xFFB55D1B).copy(alpha = 0.94f),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(12.dp)
@@ -205,6 +247,45 @@ fun HomeScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.92f)
                         )
+                    }
+                }
+            }
+
+            // Visible Parental Controls Quick Card in Kids Mode
+            if (mode == AgeMode.KIDS) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenSettings() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = strings.parentalTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = if (isArabic) "الحد اليومي: ${profile.parentalLimitMinutes} د · اضغط للتعديل"
+                                    else "Daily limit: ${profile.parentalLimitMinutes} min · Tap to adjust",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -272,7 +353,7 @@ fun HomeScreen(
                 }
             }
 
-            // Quick Actions Grid (adapts to AgeMode!)
+            // Quick Actions Grid with clear subtitles!
             item {
                 Text(
                     text = strings.quickActions,
@@ -284,24 +365,28 @@ fun HomeScreen(
                     AgeMode.KIDS -> listOf(
                         QuickActionData(
                             if (isArabic) "قصة تفاعلية" else "Story World",
+                            if (isArabic) "ابتكر قصة ممتعة" else "Create a tale",
                             Icons.Filled.AutoStories,
                             Color(0xFFE05A47),
                             "qa_story"
                         ) { onOpenLifeTab(2) },
                         QuickActionData(
                             if (isArabic) "ألعاب ذكية" else "Fun Games",
+                            if (isArabic) "ذاكرة وحساب" else "Memory & math",
                             Icons.Filled.Extension,
                             Color(0xFF2B82C9),
                             "qa_games"
                         ) { onOpenLifeTab(2) },
                         QuickActionData(
                             if (isArabic) "اسأل نُور" else "Ask Noor",
+                            if (isArabic) "معلمك الصديق" else "Friendly tutor",
                             Icons.Filled.AutoAwesome,
                             Color(0xFFF2A900),
                             "qa_tutor"
                         ) { onOpenLearnTab(0) },
                         QuickActionData(
                             if (isArabic) "مهامي" else "My Quests",
+                            if (isArabic) "اجمع النقاط" else "Earn stars",
                             Icons.Filled.CheckCircle,
                             Color(0xFF1B8A5A),
                             "qa_quests"
@@ -310,24 +395,28 @@ fun HomeScreen(
                     AgeMode.STUDENT -> listOf(
                         QuickActionData(
                             strings.subTabTutor,
+                            if (isArabic) "شرح خطوة بخطوة" else "Step-by-step help",
                             Icons.Filled.AutoAwesome,
                             Color(0xFF0F5C5C),
                             "qa_tutor"
                         ) { onOpenLearnTab(0) },
                         QuickActionData(
                             strings.subTabScan,
+                            if (isArabic) "صورة ← ملخص واختبار" else "Photo to quiz",
                             Icons.Filled.DocumentScanner,
                             Color(0xFFD98218),
                             "qa_scan"
                         ) { onOpenLearnTab(1) },
                         QuickActionData(
                             strings.focusTimerTitle,
+                            if (isArabic) "جلسة تركيز ومهام" else "Pomodoro & tasks",
                             Icons.Filled.Timer,
                             Color(0xFF2B82C9),
                             "qa_timer"
                         ) { onOpenLifeTab(0) },
                         QuickActionData(
                             strings.subTabRooms,
+                            if (isArabic) "ذاكر مع أصدقائك" else "Focus together",
                             Icons.Filled.Groups,
                             Color(0xFF1B8A5A),
                             "qa_rooms"
@@ -336,24 +425,28 @@ fun HomeScreen(
                     AgeMode.ADULT -> listOf(
                         QuickActionData(
                             strings.subTabTasks,
+                            if (isArabic) "تنظيم الأهداف" else "Plan your day",
                             Icons.Filled.CheckCircle,
                             Color(0xFF2D6A4F),
                             "qa_tasks"
                         ) { onOpenLifeTab(0) },
                         QuickActionData(
                             strings.subTabHabits,
+                            if (isArabic) "ماء، قراءة، مشي" else "Health streaks",
                             Icons.Filled.WaterDrop,
                             Color(0xFF2B82C9),
                             "qa_habits"
                         ) { onOpenLifeTab(1) },
                         QuickActionData(
                             strings.memoryGame,
+                            if (isArabic) "تنشيط الذهن" else "Brain fitness",
                             Icons.Filled.Psychology,
                             Color(0xFFB57C32),
                             "qa_memory"
                         ) { onOpenLifeTab(2) },
                         QuickActionData(
                             strings.subTabLessons,
+                            if (isArabic) "مهارة جديدة" else "5-min skill",
                             Icons.Filled.School,
                             Color(0xFF0F5C5C),
                             "qa_lessons"
@@ -386,7 +479,7 @@ fun HomeScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = strings.subTabTasks,
+                        text = if (isArabic) "عرض الكل ←" else "View all →",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -428,7 +521,7 @@ fun HomeScreen(
                                     Icon(
                                         imageVector = Icons.Filled.CheckCircle,
                                         contentDescription = task.title,
-                                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
                                         modifier = Modifier.size(22.dp)
                                     )
                                     Spacer(Modifier.width(12.dp))
@@ -464,6 +557,7 @@ fun HomeScreen(
 
 private data class QuickActionData(
     val title: String,
+    val subtitle: String,
     val icon: ImageVector,
     val tint: Color,
     val testTag: String,
@@ -474,7 +568,7 @@ private data class QuickActionData(
 private fun QuickActionCard(data: QuickActionData, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier
-            .height(88.dp)
+            .height(104.dp)
             .testTag(data.testTag)
             .clickable(onClick = data.onClick),
         shape = RoundedCornerShape(22.dp),
@@ -490,7 +584,7 @@ private fun QuickActionCard(data: QuickActionData, modifier: Modifier = Modifier
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(data.tint.copy(alpha = 0.18f)),
+                    .background(data.tint.copy(alpha = 0.2f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -500,14 +594,23 @@ private fun QuickActionCard(data: QuickActionData, modifier: Modifier = Modifier
                     modifier = Modifier.size(20.dp)
                 )
             }
-            Text(
-                text = data.title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column {
+                Text(
+                    text = data.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = data.subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

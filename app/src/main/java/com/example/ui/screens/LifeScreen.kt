@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,12 +34,15 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -70,6 +75,7 @@ import com.example.data.UiState
 import com.example.data.UserHabit
 import com.example.data.UserProfile
 import com.example.data.UserTask
+import com.example.data.localizedLabel
 import com.example.data.omniStrings
 import com.example.ui.components.MathSprintGame
 import com.example.ui.components.MemoryMatchGame
@@ -95,7 +101,8 @@ fun LifeScreen(
     onGenerateStory: (String) -> Unit,
     onSaveStoryOffline: (InteractiveStory) -> Unit,
     onGenerateRiddle: () -> Unit,
-    onAwardXp: (Long) -> Unit
+    onAwardXp: (Long) -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val strings = omniStrings(profile.languageCode)
     val tabs = listOf(strings.subTabTasks, strings.subTabHabits, strings.subTabPlay)
@@ -149,7 +156,8 @@ fun LifeScreen(
                     onGenerateStory = onGenerateStory,
                     onSaveStoryOffline = onSaveStoryOffline,
                     onGenerateRiddle = onGenerateRiddle,
-                    onAwardXp = onAwardXp
+                    onAwardXp = onAwardXp,
+                    onOpenSettings = onOpenSettings
                 )
             }
         }
@@ -176,7 +184,7 @@ private fun TasksAndTimerTab(
         AgeMode.ADULT -> TaskCategory.LIFE
     }
 
-    // Pomodoro Focus Timer (25 min default)
+    var durationMin by remember { mutableIntStateOf(25) }
     var totalSeconds by remember { mutableIntStateOf(25 * 60) }
     var running by remember { mutableStateOf(false) }
 
@@ -194,64 +202,86 @@ private fun TasksAndTimerTab(
     val mins = totalSeconds / 60
     val secs = totalSeconds % 60
     val timeLabel = "%02d:%02d".format(mins, secs)
+    val progress = 1f - (totalSeconds.toFloat() / (durationMin * 60).coerceAtLeast(1))
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Focus Timer Card
         item {
             Card(
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.Timer,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(strings.focusTimerTitle, style = MaterialTheme.typography.labelLarge)
-                            Text(
-                                text = timeLabel,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.Timer,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp)
                             )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(strings.focusTimerTitle, style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    text = timeLabel,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                onClick = { running = !running },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.testTag("focus_timer_toggle")
+                            ) {
+                                Icon(
+                                    if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = if (running) strings.pause else strings.start,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(if (running) strings.pause else strings.start)
+                            }
+                            IconButton(
+                                onClick = {
+                                    running = false
+                                    totalSeconds = durationMin * 60
+                                }
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = strings.reset)
+                            }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(
-                            onClick = { running = !running },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.testTag("focus_timer_toggle")
-                        ) {
-                            Icon(
-                                if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (running) strings.pause else strings.start,
-                                modifier = Modifier.size(18.dp)
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(
+                        progress = { progress.coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50))
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(15, 25, 45).forEach { m ->
+                            FilterChip(
+                                selected = durationMin == m,
+                                onClick = {
+                                    running = false
+                                    durationMin = m
+                                    totalSeconds = m * 60
+                                },
+                                label = { Text("$m ${strings.minUnit}") }
                             )
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (running) strings.pause else strings.start)
-                        }
-                        IconButton(
-                            onClick = {
-                                running = false
-                                totalSeconds = 25 * 60
-                            }
-                        ) {
-                            Icon(Icons.Filled.Refresh, contentDescription = strings.reset)
                         }
                     }
                 }
@@ -360,7 +390,7 @@ private fun TasksAndTimerTab(
                                 color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "+${task.xpReward} ${strings.xpLabel}",
+                                text = "${task.resolvedCategory().localizedLabel(isArabic)} · +${task.xpReward} ${strings.xpLabel}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -380,6 +410,7 @@ private fun TasksAndTimerTab(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HabitsTab(
     profile: UserProfile,
@@ -389,7 +420,22 @@ private fun HabitsTab(
     onDeleteHabit: (String) -> Unit
 ) {
     val strings = omniStrings(profile.languageCode)
+    val isArabic = profile.languageCode == "ar"
     var habitInput by remember { mutableStateOf("") }
+
+    val quickSuggestions = if (isArabic) {
+        listOf(
+            Triple("تقليل وقت الشاشة", "check", 1L),
+            Triple("مراجعة 10 كلمات", "book", 1L),
+            Triple("تمارين تنفس 5 د", "walk", 1L)
+        )
+    } else {
+        listOf(
+            Triple("Less screen time", "check", 1L),
+            Triple("Learn 10 new words", "book", 1L),
+            Triple("5-min breathing", "walk", 1L)
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -422,6 +468,16 @@ private fun HabitsTab(
                 }
             }
         }
+        item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                quickSuggestions.forEach { (title, icon, target) ->
+                    AssistChip(
+                        onClick = { onAddHabit(title, icon, target) },
+                        label = { Text("+ $title") }
+                    )
+                }
+            }
+        }
 
         items(habits, key = { it.id }) { habit ->
             val icon = when (habit.iconKey) {
@@ -430,13 +486,12 @@ private fun HabitsTab(
                 "walk" -> Icons.Filled.DirectionsWalk
                 else -> Icons.Filled.CheckCircle
             }
+            val done = habit.currentCount >= habit.targetCount
             val progress = (habit.currentCount.toFloat() / habit.targetCount.coerceAtLeast(1L)).coerceIn(0f, 1f)
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onIncrementHabit(habit) }
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -444,24 +499,29 @@ private fun HabitsTab(
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(habit.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = "${habit.currentCount} / ${habit.targetCount}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = Color(0xFFE05A47), modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(3.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "${habit.currentCount} / ${habit.targetCount}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = Color(0xFFE05A47), modifier = Modifier.size(13.dp))
                                 Text("${habit.streakCount}", style = MaterialTheme.typography.labelSmall)
                             }
+                        }
+                        Button(
+                            onClick = { onIncrementHabit(habit) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("habit_inc_${habit.id}")
+                        ) {
+                            Text(
+                                text = when {
+                                    done -> if (isArabic) "إعادة" else "Reset"
+                                    habit.targetCount > 1L -> "+1"
+                                    else -> if (isArabic) "تم" else "Done"
+                                },
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         IconButton(onClick = { onDeleteHabit(habit.id) }) {
                             Icon(Icons.Filled.Delete, contentDescription = strings.delete, tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f))
@@ -490,7 +550,8 @@ private fun PlayAndMindTab(
     onGenerateStory: (String) -> Unit,
     onSaveStoryOffline: (InteractiveStory) -> Unit,
     onGenerateRiddle: () -> Unit,
-    onAwardXp: (Long) -> Unit
+    onAwardXp: (Long) -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val strings = omniStrings(profile.languageCode)
     val isArabic = profile.languageCode == "ar"
@@ -503,7 +564,20 @@ private fun PlayAndMindTab(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // AI Interactive Story Generator (Kids & Family)
+        if (isKids) {
+            item {
+                OutlinedButton(
+                    onClick = onOpenSettings,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Shield, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("${strings.parentalTitle} (${profile.parentalLimitMinutes} ${strings.minUnit})")
+                }
+            }
+        }
+
         item {
             Card(
                 shape = RoundedCornerShape(24.dp),
@@ -574,17 +648,9 @@ private fun PlayAndMindTab(
             }
         }
 
-        // Playable Memory Match Game
-        item {
-            MemoryMatchGame(isArabic = isArabic, onWin = onAwardXp)
-        }
+        item { MemoryMatchGame(isArabic = isArabic, onWin = onAwardXp) }
+        item { MathSprintGame(isArabic = isArabic, isKids = isKids, onScoreStreak = onAwardXp) }
 
-        // Playable Math Rocket Sprint
-        item {
-            MathSprintGame(isArabic = isArabic, isKids = isKids, onScoreStreak = onAwardXp)
-        }
-
-        // AI Daily Brain Riddle
         item {
             Card(
                 shape = RoundedCornerShape(24.dp),

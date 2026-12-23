@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.School
@@ -131,31 +133,48 @@ fun ProfileSettingsSheet(
             )
             Spacer(Modifier.height(10.dp))
 
-            // Age Mode Selector
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            // Spacious vertical AgeMode selector cards (zero Arabic clipping!)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AgeMode.entries.forEach { mode ->
-                    val label = when (mode) {
-                        AgeMode.KIDS -> strings.modeKids
-                        AgeMode.STUDENT -> strings.modeStudent
-                        AgeMode.ADULT -> strings.modeAdult
+                    val selected = profile.resolvedAgeMode() == mode
+                    val (label, desc, icon) = when (mode) {
+                        AgeMode.KIDS -> Triple(strings.modeKids, strings.modeKidsDesc, Icons.Filled.ChildCare)
+                        AgeMode.STUDENT -> Triple(strings.modeStudent, strings.modeStudentDesc, Icons.Filled.School)
+                        AgeMode.ADULT -> Triple(strings.modeAdult, strings.modeAdultDesc, Icons.Filled.SelfImprovement)
                     }
-                    val icon = when (mode) {
-                        AgeMode.KIDS -> Icons.Filled.ChildCare
-                        AgeMode.STUDENT -> Icons.Filled.School
-                        AgeMode.ADULT -> Icons.Filled.SelfImprovement
-                    }
-                    FilterChip(
-                        selected = profile.resolvedAgeMode() == mode,
-                        onClick = { onSelectAgeMode(mode) },
-                        label = { Text(label, maxLines = 1) },
-                        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .testTag("settings_mode_${mode.name.lowercase()}")
-                    )
+                            .clickable { onSelectAgeMode(mode) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

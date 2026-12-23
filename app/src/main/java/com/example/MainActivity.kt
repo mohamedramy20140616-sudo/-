@@ -9,26 +9,29 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Groups
@@ -36,6 +39,8 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -46,6 +51,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,7 +65,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -216,6 +221,15 @@ private fun OmniLifeApp(
     val posts = (postsState as? UiState.Success)?.data.orEmpty()
     val rooms = (roomsState as? UiState.Success)?.data.orEmpty()
 
+    val anyLoading = profileState is UiState.Loading ||
+        tasksState is UiState.Loading ||
+        habitsState is UiState.Loading
+    val syncError = (profileState as? UiState.Error)?.message
+        ?: (tasksState as? UiState.Error)?.message
+        ?: (habitsState as? UiState.Error)?.message
+        ?: (postsState as? UiState.Error)?.message
+        ?: (roomsState as? UiState.Error)?.message
+
     val isOnline = rememberIsOnline()
     val strings = omniStrings(profile.languageCode)
     val snackbarHostState = remember { SnackbarHostState() }
@@ -265,6 +279,25 @@ private fun OmniLifeApp(
                         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                             containerColor = MaterialTheme.colorScheme.background
                         ),
+                        navigationIcon = {
+                            TextButton(
+                                onClick = {
+                                    viewModel.setLanguage(if (profile.languageCode == "ar") "en" else "ar")
+                                },
+                                modifier = Modifier.testTag("topbar_lang_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Language,
+                                    contentDescription = strings.languageLabel,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = if (profile.languageCode == "ar") "EN" else "ع",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        },
                         title = {
                             Text(
                                 text = "OmniLife",
@@ -274,24 +307,15 @@ private fun OmniLifeApp(
                             )
                         },
                         actions = {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier
-                                    .padding(end = 12.dp)
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .clickable { showProfileSheet = true }
-                                    .testTag("open_profile_btn")
+                            IconButton(
+                                onClick = { showProfileSheet = true },
+                                modifier = Modifier.testTag("open_profile_btn")
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = profile.displayName.take(1).uppercase(),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = strings.settingsTitle,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
                             }
                         }
                     )
@@ -347,91 +371,130 @@ private fun OmniLifeApp(
                         }
                     }
 
-                    Box(modifier = Modifier.weight(1f)) {
-                        when (currentTab) {
-                            0 -> HomeScreen(
-                                profile = profile,
-                                tasks = tasks,
-                                habits = habits,
-                                savedNotesCount = savedNotes.size,
-                                isOnline = isOnline,
-                                onSelectAgeMode = viewModel::setAgeMode,
-                                onOpenLearnTab = { sub ->
-                                    learnSubTab = sub
-                                    currentTab = 1
-                                },
-                                onOpenLifeTab = { sub ->
-                                    lifeSubTab = sub
-                                    currentTab = 2
-                                },
-                                onOpenCommunityTab = { sub ->
-                                    communitySubTab = sub
-                                    currentTab = 3
-                                },
-                                onToggleTask = viewModel::toggleTask
-                            )
-                            1 -> LearnScreen(
-                                selectedSubTab = learnSubTab,
-                                onSelectSubTab = { learnSubTab = it },
-                                profile = profile,
-                                tutorMessages = tutorMessages,
-                                tutorBusy = tutorBusy,
-                                tutorError = tutorError,
-                                summaryState = summaryState,
-                                savedNotes = savedNotes,
-                                microLessonState = microLessonState,
-                                onSendTutor = viewModel::sendTutorMessage,
-                                onClearTutor = viewModel::clearTutorChat,
-                                onGenerateSummary = viewModel::generateSummaryAndQuiz,
-                                onSaveSummaryOffline = viewModel::saveSummaryOffline,
-                                onShareSummary = { title, content, cat ->
-                                    viewModel.createPost(title, content, cat)
-                                    communitySubTab = 0
-                                    currentTab = 3
-                                },
-                                onDeleteSavedNote = viewModel::deleteSavedNote,
-                                onLoadMicroLesson = viewModel::loadMicroLesson,
-                                onClearMicroLesson = viewModel::clearMicroLesson
-                            )
-                            2 -> LifeScreen(
-                                selectedSubTab = lifeSubTab,
-                                onSelectSubTab = { lifeSubTab = it },
-                                profile = profile,
-                                tasks = tasks,
-                                habits = habits,
-                                splittingGoal = splittingGoal,
-                                storyState = storyState,
-                                riddleState = riddleState,
-                                onAddTask = viewModel::addTask,
-                                onToggleTask = viewModel::toggleTask,
-                                onDeleteTask = viewModel::deleteTask,
-                                onSplitGoal = viewModel::splitGoalWithAi,
-                                onAddHabit = viewModel::addHabit,
-                                onIncrementHabit = viewModel::incrementHabit,
-                                onDeleteHabit = viewModel::deleteHabit,
-                                onGenerateStory = viewModel::generateKidsStory,
-                                onSaveStoryOffline = viewModel::saveStoryOffline,
-                                onGenerateRiddle = viewModel::generateRiddle,
-                                onAwardXp = viewModel::awardBonusXp
-                            )
-                            else -> CommunityScreen(
-                                selectedSubTab = communitySubTab,
-                                onSelectSubTab = { communitySubTab = it },
-                                profile = profile,
-                                currentUserId = viewModel.currentUserId,
-                                posts = posts,
-                                rooms = rooms,
-                                activeRoomId = activeRoomId,
-                                activeRoomMembers = activeRoomMembers,
-                                observeLikes = viewModel::observeLikes,
-                                onCreatePost = viewModel::createPost,
-                                onDeletePost = viewModel::deletePost,
-                                onToggleLike = viewModel::togglePostLike,
-                                onCreateRoom = viewModel::createRoom,
-                                onJoinRoom = viewModel::joinRoom,
-                                onLeaveRoom = viewModel::leaveRoom,
-                                onDeleteRoom = viewModel::deleteRoom
-                            )
+                    Column(modifier = Modifier.weight(1f)) {
+                        if (anyLoading) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        syncError?.let { err ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.1f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.ErrorOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = err,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = { viewModel.retryProfileInit() }) {
+                                        Text(strings.retry)
+                                    }
+                                }
+                            }
+                        }
+
+                        Box(modifier = Modifier.weight(1f)) {
+                            when (currentTab) {
+                                0 -> HomeScreen(
+                                    profile = profile,
+                                    tasks = tasks,
+                                    habits = habits,
+                                    savedNotesCount = savedNotes.size,
+                                    isOnline = isOnline,
+                                    onSelectAgeMode = viewModel::setAgeMode,
+                                    onOpenLearnTab = { sub ->
+                                        learnSubTab = sub
+                                        currentTab = 1
+                                    },
+                                    onOpenLifeTab = { sub ->
+                                        lifeSubTab = sub
+                                        currentTab = 2
+                                    },
+                                    onOpenCommunityTab = { sub ->
+                                        communitySubTab = sub
+                                        currentTab = 3
+                                    },
+                                    onOpenSettings = { showProfileSheet = true },
+                                    onToggleTask = viewModel::toggleTask
+                                )
+                                1 -> LearnScreen(
+                                    selectedSubTab = learnSubTab,
+                                    onSelectSubTab = { learnSubTab = it },
+                                    profile = profile,
+                                    tutorMessages = tutorMessages,
+                                    tutorBusy = tutorBusy,
+                                    tutorError = tutorError,
+                                    summaryState = summaryState,
+                                    savedNotes = savedNotes,
+                                    microLessonState = microLessonState,
+                                    onSendTutor = viewModel::sendTutorMessage,
+                                    onClearTutor = viewModel::clearTutorChat,
+                                    onGenerateSummary = viewModel::generateSummaryAndQuiz,
+                                    onSaveSummaryOffline = viewModel::saveSummaryOffline,
+                                    onShareSummary = { title, content, cat ->
+                                        viewModel.createPost(title, content, cat)
+                                        communitySubTab = 0
+                                        currentTab = 3
+                                    },
+                                    onDeleteSavedNote = viewModel::deleteSavedNote,
+                                    onLoadMicroLesson = viewModel::loadMicroLesson,
+                                    onClearMicroLesson = viewModel::clearMicroLesson
+                                )
+                                2 -> LifeScreen(
+                                    selectedSubTab = lifeSubTab,
+                                    onSelectSubTab = { lifeSubTab = it },
+                                    profile = profile,
+                                    tasks = tasks,
+                                    habits = habits,
+                                    splittingGoal = splittingGoal,
+                                    storyState = storyState,
+                                    riddleState = riddleState,
+                                    onAddTask = viewModel::addTask,
+                                    onToggleTask = viewModel::toggleTask,
+                                    onDeleteTask = viewModel::deleteTask,
+                                    onSplitGoal = viewModel::splitGoalWithAi,
+                                    onAddHabit = viewModel::addHabit,
+                                    onIncrementHabit = viewModel::incrementHabit,
+                                    onDeleteHabit = viewModel::deleteHabit,
+                                    onGenerateStory = viewModel::generateKidsStory,
+                                    onSaveStoryOffline = viewModel::saveStoryOffline,
+                                    onGenerateRiddle = viewModel::generateRiddle,
+                                    onAwardXp = viewModel::awardBonusXp,
+                                    onOpenSettings = { showProfileSheet = true }
+                                )
+                                else -> CommunityScreen(
+                                    selectedSubTab = communitySubTab,
+                                    onSelectSubTab = { communitySubTab = it },
+                                    profile = profile,
+                                    currentUserId = viewModel.currentUserId,
+                                    posts = posts,
+                                    rooms = rooms,
+                                    activeRoomId = activeRoomId,
+                                    activeRoomMembers = activeRoomMembers,
+                                    observeLikes = viewModel::observeLikes,
+                                    onCreatePost = viewModel::createPost,
+                                    onDeletePost = viewModel::deletePost,
+                                    onToggleLike = viewModel::togglePostLike,
+                                    onCreateRoom = viewModel::createRoom,
+                                    onJoinRoom = viewModel::joinRoom,
+                                    onLeaveRoom = viewModel::leaveRoom,
+                                    onDeleteRoom = viewModel::deleteRoom
+                                )
+                            }
                         }
                     }
                 }
