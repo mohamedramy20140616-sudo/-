@@ -92,6 +92,7 @@ import com.example.ui.screens.LifeScreen
 import com.example.ui.signOutUser
 import com.example.ui.theme.OmniLifeTheme
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -112,15 +113,28 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun OmniLifeRoot() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val context = LocalContext.current
+    val firebaseReady = remember(context) {
+        runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)
+    }
+    var currentUser by remember(firebaseReady) {
+        mutableStateOf(
+            if (firebaseReady) runCatching { Firebase.auth.currentUser }.getOrNull() else null
+        )
+    }
     var guestLang by remember { mutableStateOf("ar") }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    DisposableEffect(firebaseReady) {
+        if (!firebaseReady) {
+            onDispose { }
+        } else {
+            val auth = runCatching { Firebase.auth }.getOrNull()
+            val listener = FirebaseAuth.AuthStateListener { a ->
+                currentUser = a.currentUser
+            }
+            auth?.addAuthStateListener(listener)
+            onDispose { auth?.removeAuthStateListener(listener) }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     val user = currentUser
@@ -129,7 +143,11 @@ private fun OmniLifeRoot() {
             AuthScreen(
                 languageCode = guestLang,
                 onToggleLanguage = { guestLang = if (guestLang == "ar") "en" else "ar" },
-                onAuthSuccess = { currentUser = Firebase.auth.currentUser }
+                onAuthSuccess = {
+                    if (firebaseReady) {
+                        currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
+                    }
+                }
             )
         }
     } else {

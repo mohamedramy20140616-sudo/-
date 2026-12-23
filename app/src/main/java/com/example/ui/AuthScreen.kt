@@ -72,6 +72,7 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -101,6 +102,9 @@ private fun resolveDefaultWebClientId(context: Context): String? {
     }
 }
 
+private fun isFirebaseReady(context: Context): Boolean =
+    runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -108,7 +112,11 @@ fun attemptAutoSignIn(
     onUnauthenticated: () -> Unit,
     scope: CoroutineScope
 ) {
-    if (Firebase.auth.currentUser != null) {
+    if (!isFirebaseReady(context)) {
+        onUnauthenticated()
+        return
+    }
+    if (runCatching { Firebase.auth.currentUser }.getOrNull() != null) {
         onAuthSuccess()
         return
     }
@@ -158,6 +166,10 @@ fun onGoogleSignInClicked(
         onAuthError("Unable to launch Google Sign-In without an Activity context")
         return
     }
+    if (!isFirebaseReady(context)) {
+        onAuthError("إعداد Firebase غير مكتمل في هذه النسخة (ملف google-services.json غير مضاف). أضف سر GOOGLE_SERVICES_JSON في GitHub أو حمّل النسخة الجاهزة من AI Studio.")
+        return
+    }
     val clientId = resolveDefaultWebClientId(context) ?: run {
         onAuthError("Google Sign-In configuration missing: google-services.json not found in this build")
         return
@@ -200,7 +212,7 @@ fun signOutUser(
             } catch (e: Exception) {
                 Log.w("Auth", "Failed to clear credential state: ${e.message}")
             } finally {
-                Firebase.auth.signOut()
+                runCatching { Firebase.auth.signOut() }
                 onSignOutComplete()
             }
         }
@@ -217,18 +229,29 @@ fun AuthScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
     val strings = omniStrings(languageCode)
+    val firebaseReady = remember(context) { isFirebaseReady(context) }
 
     var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope
+    var errorMessage by remember(firebaseReady, languageCode) {
+        mutableStateOf(
+            if (firebaseReady) null
+            else if (languageCode == "ar")
+                "تم فتح التطبيق بنجاح، لكن إعداد Firebase غير مرفق في هذه النسخة (google-services.json). لتفعيل تسجيل الدخول السحابي: أضف السر GOOGLE_SERVICES_JSON في GitHub وأعد البناء، أو حمّل ملف APK من إعدادات AI Studio."
+            else
+                "App launched successfully, but Firebase (google-services.json) is missing in this build. Add GOOGLE_SERVICES_JSON to GitHub Secrets or download the APK from AI Studio Settings."
         )
+    }
+
+    LaunchedEffect(firebaseReady) {
+        if (firebaseReady) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = {},
+                scope = scope
+            )
+        }
     }
 
     Box(
