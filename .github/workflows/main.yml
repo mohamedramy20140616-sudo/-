@@ -48,7 +48,23 @@ jobs:
               RUN_SDK=(sudo env "JAVA_HOME=$JAVA_HOME" "$SDKMANAGER")
             fi
             yes | "${RUN_SDK[@]}" --licenses > /dev/null 2>&1 || true
-            "${RUN_SDK[@]}" --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || echo "::warning::Pre-install skipped; Gradle will resolve SDK automatically"
+            yes | "${RUN_SDK[@]}" --install "cmdline-tools;latest" > /dev/null 2>&1 || true
+            if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+              SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+              if [ -w "$SDK_ROOT" ]; then
+                RUN_SDK=("$SDKMANAGER")
+              else
+                RUN_SDK=(sudo env "JAVA_HOME=$JAVA_HOME" "$SDKMANAGER")
+              fi
+              yes | "${RUN_SDK[@]}" --licenses > /dev/null 2>&1 || true
+            fi
+            yes | "${RUN_SDK[@]}" --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || echo "::warning::Pre-install skipped; Gradle will resolve SDK automatically"
+            if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
+              ln -sfn "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37" 2>/dev/null || \
+                sudo ln -sfn "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37" 2>/dev/null || true
+            fi
+            ls -la "$SDK_ROOT/platforms" || true
+            ls -la "$SDK_ROOT/build-tools" || true
           else
             echo "::warning::sdkmanager not found; relying on Gradle/AGP SDK resolution"
           fi
@@ -79,7 +95,15 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          GRADLE_ARGS=(:app:assembleDebug --stacktrace --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8")
+          GRADLE_ARGS=(
+            :app:assembleDebug
+            --stacktrace
+            --no-daemon
+            --no-configuration-cache
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+            -Dorg.gradle.workers.max=2
+            -Pandroid.suppressUnsupportedCompileSdk=37,37.0
+          )
           if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
             sed -i 's/\r$//' ./gradlew
             chmod +x ./gradlew
@@ -108,9 +132,20 @@ jobs:
             echo "### Build Failure Summary"
             if [ -f /tmp/gradle-build.log ]; then
               echo '```'
-              tail -n 80 /tmp/gradle-build.log
+              grep -nE "^e: |FAILURE:|What went wrong:|Could not |OutOfMemoryError|Exception|FAILED" /tmp/gradle-build.log | head -n 30 || true
+              echo "--- LAST 50 LINES ---"
+              tail -n 50 /tmp/gradle-build.log
               echo '```'
             else
               echo "Failed before Gradle started. Check the red step above."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload failure log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-failure-log
+          path: /tmp/gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7
