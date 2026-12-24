@@ -88,13 +88,7 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
-            echo "=== انسخ هذا النص وضعه في ملف debug.keystore.base64 ==="
-            base64 -w 0 debug.keystore
-            echo ""
-            echo "=== نهاية النص ==="
           fi
-          echo "=== بصمات التطبيق الثابتة (أضفها في Firebase) ==="
-          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:"
           ls -lh debug.keystore
 
       - name: Restore google-services.json (if configured)
@@ -125,10 +119,10 @@ jobs:
             chmod +x ./gradlew
             ./gradlew "${GRADLE_ARGS[@]}" 2>&1 | tee /tmp/gradle-build.log
           else
-            echo "gradle-wrapper.jar missing; downloading Gradle 9.3.1 directly"
-            curl -fsSL https://gradle.org -o /tmp/gradle-9.3.1-bin.zip
-            unzip -q -o /tmp/gradle-9.3.1-bin.zip -d /tmp
-            /tmp/gradle-9.3.1/bin/gradle "${GRADLE_ARGS[@]}" 2>&1 | tee /tmp/gradle-build.log
+            echo "gradle-wrapper.jar missing; downloading Gradle 8.11.1 directly"
+            curl -fsSL https://gradle.org -o /tmp/gradle-8.11.1-bin.zip
+            unzip -q -o /tmp/gradle-8.11.1-bin.zip -d /tmp
+            /tmp/gradle-8.11.1/bin/gradle "${GRADLE_ARGS[@]}" 2>&1 | tee /tmp/gradle-build.log
           fi
           ls -lh app/build/outputs/apk/debug/
 
