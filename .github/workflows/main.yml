@@ -70,10 +70,14 @@ jobs:
           fi
 
       - name: Restore or create debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         shell: bash
         run: |
           rm -f debug.keystore
-          if [ -f debug.keystore.base64 ]; then
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > debug.keystore || rm -f debug.keystore
+          elif [ -f debug.keystore.base64 ]; then
             tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
           fi
           if [ ! -f debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
@@ -88,7 +92,12 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+            echo "=== COPY THIS BASE64 TO GITHUB SECRET (DEBUG_KEYSTORE_BASE64) ==="
+            base64 -w 0 debug.keystore
+            echo ""
+            echo "================================================================="
           fi
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:"
           ls -lh debug.keystore
 
       - name: Restore google-services.json (if configured)
@@ -120,7 +129,7 @@ jobs:
             ./gradlew "${GRADLE_ARGS[@]}" 2>&1 | tee /tmp/gradle-build.log
           else
             echo "gradle-wrapper.jar missing; downloading Gradle 9.3.1 directly"
-            curl -fsSL https://services.gradle.org/distributions/gradle-9.3.1-bin.zip -o /tmp/gradle-9.3.1-bin.zip
+            curl -fsSL https://gradle.org -o /tmp/gradle-9.3.1-bin.zip
             unzip -q -o /tmp/gradle-9.3.1-bin.zip -d /tmp
             /tmp/gradle-9.3.1/bin/gradle "${GRADLE_ARGS[@]}" 2>&1 | tee /tmp/gradle-build.log
           fi
