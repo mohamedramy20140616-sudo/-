@@ -70,14 +70,10 @@ jobs:
           fi
 
       - name: Restore or create debug keystore
-        env:
-          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         shell: bash
         run: |
           rm -f debug.keystore
-          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > debug.keystore || rm -f debug.keystore
-          elif [ -f debug.keystore.base64 ]; then
+          if [ -f debug.keystore.base64 ]; then
             tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
           fi
           if [ ! -f debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
@@ -92,11 +88,12 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
-            echo "=== COPY THIS BASE64 TO GITHUB SECRET (DEBUG_KEYSTORE_BASE64) ==="
+            echo "=== انسخ هذا النص وضعه في ملف debug.keystore.base64 ==="
             base64 -w 0 debug.keystore
             echo ""
-            echo "================================================================="
+            echo "=== نهاية النص ==="
           fi
+          echo "=== بصمات التطبيق الثابتة (أضفها في Firebase) ==="
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:"
           ls -lh debug.keystore
 
